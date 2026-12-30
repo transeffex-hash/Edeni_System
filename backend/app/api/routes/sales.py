@@ -1,4 +1,4 @@
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request
@@ -12,7 +12,7 @@ from backend.app.core.config import settings
 from backend.app.core.db import get_db
 from backend.app.core.pii_crypto import pii_encrypt, pii_hash, pii_decrypt
 from backend.app.core.push import enqueue_push
-from backend.app.core.receipt import render_receipt_html
+from backend.app.core.receipt import KIGALI, render_receipt_html
 from backend.app.core.receipt_token import make_receipt_token
 from backend.app.models.entities import (
     Business,
@@ -795,6 +795,8 @@ def list_voided_sales(
 @router.get("/recent")
 def recent_sales(
     limit: int = 20,
+    date_from: str | None = None,
+    date_to: str | None = None,
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
 ):
@@ -806,10 +808,22 @@ def recent_sales(
     )
     if user.branch_id is not None:
         sales_q = sales_q.filter(Sale.branch_id == user.branch_id)
+    if date_from:
+        try:
+            start = datetime.fromisoformat(date_from).replace(tzinfo=KIGALI)
+        except ValueError:
+            raise HTTPException(400, "Invalid date_from (use YYYY-MM-DD)")
+        sales_q = sales_q.filter(Sale.created_at >= start)
+    if date_to:
+        try:
+            end = datetime.fromisoformat(date_to).replace(tzinfo=KIGALI) + timedelta(days=1)
+        except ValueError:
+            raise HTTPException(400, "Invalid date_to (use YYYY-MM-DD)")
+        sales_q = sales_q.filter(Sale.created_at < end)
     sales = (
         sales_q
         .order_by(Sale.created_at.desc())
-        .limit(limit)
+        .limit(min(limit, 500))
         .all()
     )
 

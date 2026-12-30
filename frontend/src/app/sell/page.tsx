@@ -153,6 +153,8 @@ export default function SellPage() {
   const [salesLoading, setSalesLoading] = useState(false);
   const [salesLimit, setSalesLimit] = useState(10);
   const [salesSearch, setSalesSearch] = useState("");
+  const [salesDateFrom, setSalesDateFrom] = useState("");
+  const [salesDateTo, setSalesDateTo] = useState("");
   const [submitting, setSubmitting] = useState(false);
 
   useEffect(() => {
@@ -178,14 +180,17 @@ export default function SellPage() {
   const loadRecentSales = useCallback(async () => {
     setSalesLoading(true);
     try {
-      const data = await apiGet<RecentSale[]>(`/api/sales/recent?limit=${salesLimit}`);
+      const params = new URLSearchParams({ limit: String(salesLimit) });
+      if (salesDateFrom) params.set("date_from", salesDateFrom);
+      if (salesDateTo) params.set("date_to", salesDateTo);
+      const data = await apiGet<RecentSale[]>(`/api/sales/recent?${params.toString()}`);
       setRecentSales(data);
     } catch {
       setRecentSales([]);
     } finally {
       setSalesLoading(false);
     }
-  }, [salesLimit]);
+  }, [salesLimit, salesDateFrom, salesDateTo]);
 
   const loadDrafts = useCallback(async () => {
     try {
@@ -719,13 +724,40 @@ export default function SellPage() {
       <div className="app-card overflow-hidden">
         <div className="p-4 border-b border-black/5 flex items-center justify-between gap-3 flex-wrap">
           <div className="font-semibold text-sm text-gray-700">{t("products.recentSales")}</div>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 flex-wrap">
             <input
               className="app-input text-sm max-w-[200px]"
               placeholder={t("products.search")}
               value={salesSearch}
               onChange={(e) => setSalesSearch(e.target.value)}
             />
+            <label className="flex items-center gap-1 text-xs text-gray-500">
+              {t("products.dateFrom")}
+              <input
+                className="app-input text-sm"
+                type="date"
+                value={salesDateFrom}
+                onChange={(e) => setSalesDateFrom(e.target.value)}
+              />
+            </label>
+            <label className="flex items-center gap-1 text-xs text-gray-500">
+              {t("products.dateTo")}
+              <input
+                className="app-input text-sm"
+                type="date"
+                value={salesDateTo}
+                onChange={(e) => setSalesDateTo(e.target.value)}
+              />
+            </label>
+            {(salesDateFrom || salesDateTo) && (
+              <button
+                type="button"
+                className="text-xs text-gray-500 hover:text-gray-700 underline"
+                onClick={() => { setSalesDateFrom(""); setSalesDateTo(""); }}
+              >
+                {t("products.clearFilters")}
+              </button>
+            )}
             <select
               className="app-input text-sm max-w-[100px]"
               value={salesLimit}
@@ -734,6 +766,7 @@ export default function SellPage() {
               <option value={10}>10</option>
               <option value={20}>20</option>
               <option value={50}>50</option>
+              <option value={100}>100</option>
             </select>
           </div>
         </div>
